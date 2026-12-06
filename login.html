@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Log In – QuizForge AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/base.css" />
+</head>
+<body>
+  
+  <header class="navbar">
+    <div class="container nav-content">
+      <a href="index.html" class="brand">
+        <span class="brand-icon">⚡</span>
+        <span>QuizForge <span class="accent">AI</span></span>
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">New Quiz</a>
+        <a href="dashboard.html">My Quizzes</a>
+        <a href="login.html" class="btn btn-ghost btn-sm active">Log In</a>
+      </nav>
+    </div>
+  </header>
+
+  
+  <main class="container main-wrapper auth-wrapper">
+    <section class="card auth-card">
+      
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" id="tabLogin" role="tab" aria-selected="true">Log In</button>
+        <button type="button" class="auth-tab" id="tabRegister" role="tab" aria-selected="false">Create Account</button>
+      </div>
+
+      <div class="auth-header">
+        <h2 id="authTitle">Welcome back</h2>
+        <p class="subtitle" id="authSubtitle">Sign in to access your saved quizzes and study history.</p>
+      </div>
+
+      
+      <div class="alert alert-error hidden" id="authError"></div>
+      <div class="alert alert-success hidden" id="authSuccess"></div>
+
+      
+      <form id="loginForm" class="auth-form" novalidate>
+        <div class="form-group">
+          <label for="loginEmail">Email Address</label>
+          <input type="email" id="loginEmail" placeholder="you@example.com" required />
+        </div>
+
+        <div class="form-group">
+          <label for="loginPassword">Password</label>
+          <div class="password-field">
+            <input type="password" id="loginPassword" placeholder="••••••••" required />
+            <button type="button" class="toggle-pw" data-target="loginPassword" aria-label="Show password">👁</button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block" id="loginSubmitBtn">
+          <span>Log In</span>
+        </button>
+      </form>
+
+      
+      <form id="registerForm" class="auth-form hidden" novalidate>
+        <div class="form-group">
+          <label for="regUsername">Username</label>
+          <input type="text" id="regUsername" placeholder="alex_student" required />
+        </div>
+
+        <div class="form-group">
+          <label for="regEmail">Email Address</label>
+          <input type="email" id="regEmail" placeholder="you@example.com" required />
+        </div>
+
+        <div class="form-group">
+          <label for="regPassword">Password</label>
+          <div class="password-field">
+            <input type="password" id="regPassword" placeholder="Min. 8 characters" required />
+            <button type="button" class="toggle-pw" data-target="regPassword" aria-label="Show password">👁</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="regConfirm">Confirm Password</label>
+          <input type="password" id="regConfirm" placeholder="Repeat password" required />
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block" id="registerSubmitBtn">
+          <span>Create Account</span>
+        </button>
+      </form>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>QuizForge AI • Team Project Frontend (HTML / CSS / JS)</p>
+    </div>
+  </footer>
+
+  <script src="js/auth.js"></script>
+</body>
+</html>

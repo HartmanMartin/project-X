@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Quizzes – QuizForge AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/base.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="container nav-content">
+      <a href="index.html" class="brand">
+        <span class="brand-icon">⚡</span>
+        <span>QuizForge <span class="accent">AI</span></span>
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">New Quiz</a>
+        <a href="dashboard.html" class="active">My Quizzes</a>
+        <span class="user-pill hidden" id="userBadge"></span>
+        <a href="login.html" class="btn btn-ghost btn-sm" id="authNavBtn">Log In</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-wrapper">
+    <div class="dashboard-header">
+      <div>
+        <h1>My Quizzes</h1>
+        <p class="subtitle">Review your AI-generated tests, track your scores, or retake any quiz.</p>
+      </div>
+      <a href="index.html" class="btn btn-primary">+ Create New Quiz</a>
+    </div>
+
+    <section class="stats-grid">
+      <div class="stat-card">
+        <span class="stat-label">Total Quizzes</span>
+        <strong class="stat-value" id="statTotalQuizzes">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Completed Attempts</span>
+        <strong class="stat-value" id="statCompleted">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Average Score</span>
+        <strong class="stat-value accent-cyan" id="statAvgScore">—</strong>
+      </div>
+    </section>
+
+    <div class="filter-bar">
+      <input type="text" id="searchInput" placeholder="Search quizzes by title or document..." />
+      <select id="difficultyFilter" aria-label="Filter by difficulty">
+        <option value="all">All Difficulties</option>
+        <option value="easy">Easy</option>
+        <option value="medium">Medium</option>
+        <option value="hard">Hard</option>
+      </select>
+    </div>
+
+    <section class="quiz-grid" id="quizGrid"></section>
+
+    <div class="card empty-state hidden" id="emptyState">
+      <div class="empty-icon">📭</div>
+      <h3>No quizzes found</h3>
+      <p class="subtitle">Upload a document to generate your first AI-powered practice test.</p>
+      <a href="index.html" class="btn btn-primary" style="margin-top: 1.2rem;">Upload Document</a>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>QuizForge AI • Team Project Frontend (HTML / CSS / JS)</p>
+    </div>
+  </footer>
+
+  <script src="js/dashboard.js"></script>
+</body>
+</html>
