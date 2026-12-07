@@ -1,0 +1,194 @@
+diff --git a/backend/app.py b/backend/app.py
+index f6759b4..b1792da 100644
+--- a/backend/app.py
++++ b/backend/app.py
+@@ -6,6 +6,9 @@ Routes used by the front end (project-X):
+   GET    /api/quizzes/            all saved quizzes (dashboard)
+   GET    /api/quizzes/<id>/       one quiz (used when starting a quiz)
+   GET    /api/quizzes/<id>/attempts/  all attempts of one quiz, newest first
++  POST   /api/quizzes/<id>/share/     make a quiz public, returns {"token", "path"}
++  DELETE /api/quizzes/<id>/share/     make it private again
++  GET    /api/shared/<token>/         the public quiz (no login needed)
+   PATCH  /api/quizzes/<id>/       rename a quiz {"title": "..."}
+   DELETE /api/quizzes/<id>/       delete a quiz
+ 
+@@ -23,6 +26,7 @@ To serve the front end from the same server, set FRONTEND_DIR to its folder.
+ import inspect
+ import logging
+ import os
++import secrets
+ from datetime import datetime
+ 
+ from flask import Flask, jsonify, request, send_from_directory
+@@ -121,6 +125,8 @@ def create_app():
+             "questionCount": len(quiz["questions"]),
+             "lastScore": quiz.get("lastScore"),
+             "createdAt": quiz.get("createdAt", ""),
++            "isPublic": bool(quiz.get("shareToken")),
++            "shareToken": quiz.get("shareToken"),
+             "questions": [
+                 {
+                     "id": i + 1,
+@@ -171,6 +177,32 @@ def create_app():
+             raise ApiError("Quiz not found.", 404)
+         return jsonify(frontend_quiz(quiz))
+ 
++    @app.post("/api/quizzes/<int:quiz_id>/share/")
++    def quizzes_share(quiz_id):
++        quiz = database.get_quiz(quiz_id)
++        if quiz is None:
++            raise ApiError("Quiz not found.", 404)
++        token = quiz["shareToken"] or secrets.token_urlsafe(8)
++        database.set_share_token(quiz_id, token)
++        return jsonify({"token": token, "path": f"/api/shared/{token}/"})
++
++    @app.delete("/api/quizzes/<int:quiz_id>/share/")
++    def quizzes_unshare(quiz_id):
++        if not database.clear_share_token(quiz_id):
++            raise ApiError("Quiz not found.", 404)
++        return "", 204
++
++    @app.get("/api/shared/<token>/")
++    def shared_quiz(token):
++        quiz = database.get_quiz_by_token(token)
++        if quiz is None:
++            raise ApiError("This quiz is not shared or the link is wrong.", 404)
++        public = frontend_quiz(quiz)
++        # A stranger must not see the owner's score or the secret token.
++        public.pop("lastScore")
++        public.pop("shareToken")
++        return jsonify(public)
++
+     @app.get("/api/quizzes/<int:quiz_id>/attempts/")
+     def quizzes_attempts(quiz_id):
+         if database.get_quiz(quiz_id) is None:
+diff --git a/backend/database.py b/backend/database.py
+index df1cbd4..36de3cf 100644
+--- a/backend/database.py
++++ b/backend/database.py
+@@ -57,6 +57,13 @@ def init_db():
+             );
+             """
+         )
++        # Older databases do not have the share_token column yet, so add it when missing.
++        columns = [row["name"] for row in conn.execute("PRAGMA table_info(quizzes)")]
++        if "share_token" not in columns:
++            conn.execute("ALTER TABLE quizzes ADD COLUMN share_token TEXT")
++        conn.execute(
++            "CREATE UNIQUE INDEX IF NOT EXISTS idx_quizzes_share_token ON quizzes (share_token)"
++        )
+ 
+ 
+ def save_quiz(title, difficulty, questions):
+@@ -88,6 +95,7 @@ def get_quiz(quiz_id):
+         "questions": json.loads(row["questions_json"]),
+         "lastScore": None if row["best"] is None else int(row["best"]),
+         "createdAt": row["created_at"][:10],
++        "shareToken": row["share_token"],
+     }
+ 
+ 
+@@ -107,11 +115,33 @@ def list_quizzes():
+             "questions": json.loads(row["questions_json"]),
+             "lastScore": None if row["best"] is None else int(row["best"]),
+             "createdAt": row["created_at"][:10],
++        "shareToken": row["share_token"],
+         }
+         for row in rows
+     ]
+ 
+ 
++def set_share_token(quiz_id, token):
++    """Make a quiz public under this token. Returns True if the quiz existed."""
++    with get_connection() as conn:
++        cur = conn.execute("UPDATE quizzes SET share_token = ? WHERE id = ?", (token, quiz_id))
++        return cur.rowcount > 0
++
++
++def clear_share_token(quiz_id):
++    """Make a quiz private again. Returns True if the quiz existed."""
++    with get_connection() as conn:
++        cur = conn.execute("UPDATE quizzes SET share_token = NULL WHERE id = ?", (quiz_id,))
++        return cur.rowcount > 0
++
++
++def get_quiz_by_token(token):
++    """Return the public quiz with this share token, or None."""
++    with get_connection() as conn:
++        row = conn.execute("SELECT id FROM quizzes WHERE share_token = ?", (token,)).fetchone()
++    return None if row is None else get_quiz(row["id"])
++
++
+ def rename_quiz(quiz_id, title):
+     """Change the title of a quiz. Returns True if the quiz existed."""
+     with get_connection() as conn:
+diff --git a/backend/tests/test_api.py b/backend/tests/test_api.py
+index 9606492..64c3e48 100644
+--- a/backend/tests/test_api.py
++++ b/backend/tests/test_api.py
+@@ -373,3 +373,65 @@ def test_ai_failure_is_logged_as_error(client, monkeypatch, caplog):
+     records = [r for r in caplog.records if "/api/generate" in r.getMessage()]
+     assert records and records[0].levelname == "ERROR"
+     assert "502" in records[0].getMessage()
++
++
++# ---------- shareable public quiz ----------
++def test_share_and_open_public_quiz(client):
++    quiz_id = generate_from_file(client).get_json()["id"]
++    assert client.get(f"/api/quizzes/{quiz_id}/").get_json()["isPublic"] is False
++
++    res = client.post(f"/api/quizzes/{quiz_id}/share/")
++    assert res.status_code == 200
++    token = res.get_json()["token"]
++    assert res.get_json()["path"] == f"/api/shared/{token}/"
++
++    public = client.get(res.get_json()["path"])
++    assert public.status_code == 200
++    body = public.get_json()
++    assert body["title"] == "Biology notes"
++    assert len(body["questions"]) == 5
++    assert body["isPublic"] is True
++    assert "shareToken" not in body and "lastScore" not in body
++
++    assert client.get(f"/api/quizzes/{quiz_id}/").get_json()["isPublic"] is True
++
++
++def test_sharing_twice_keeps_the_same_link(client):
++    quiz_id = generate_from_file(client).get_json()["id"]
++    first = client.post(f"/api/quizzes/{quiz_id}/share/").get_json()["token"]
++    second = client.post(f"/api/quizzes/{quiz_id}/share/").get_json()["token"]
++    assert first == second
++
++
++def test_unshare_closes_the_link(client):
++    quiz_id = generate_from_file(client).get_json()["id"]
++    token = client.post(f"/api/quizzes/{quiz_id}/share/").get_json()["token"]
++    assert client.delete(f"/api/quizzes/{quiz_id}/share/").status_code == 204
++    assert client.get(f"/api/shared/{token}/").status_code == 404
++    assert client.get(f"/api/quizzes/{quiz_id}/").get_json()["isPublic"] is False
++
++
++def test_unknown_token_and_missing_quiz(client):
++    assert client.get("/api/shared/nothing/").status_code == 404
++    assert client.post("/api/quizzes/999/share/").status_code == 404
++    assert client.delete("/api/quizzes/999/share/").status_code == 404
++
++
++def test_old_database_without_share_column_is_upgraded(tmp_path, monkeypatch):
++    import sqlite3
++
++    path = tmp_path / "old.db"
++    conn = sqlite3.connect(path)
++    conn.executescript(
++        "CREATE TABLE quizzes (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, "
++        "difficulty TEXT NOT NULL, num_questions INTEGER NOT NULL, questions_json TEXT NOT NULL, "
++        "created_at TEXT NOT NULL);"
++    )
++    conn.close()
++    monkeypatch.setenv("QUIZFORGE_DB", str(path))
++    import database
++
++    database.init_db()
++    quiz_id = database.save_quiz("t", "easy", [{"question": "q", "options": ["a", "b"], "answer": 0}])
++    assert database.set_share_token(quiz_id, "abc") is True
++    assert database.get_quiz_by_token("abc")["quizId"] == quiz_id

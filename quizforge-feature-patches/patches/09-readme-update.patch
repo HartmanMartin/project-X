@@ -1,0 +1,54 @@
+diff --git a/backend/README.md b/backend/README.md
+index 701bffa..067bc6d 100644
+--- a/backend/README.md
++++ b/backend/README.md
+@@ -29,6 +29,9 @@ python -m pytest
+ | `database.py` | Part A | SQLite tables and queries |
+ | `ai_service.py` | Part B | `generate_quiz()` (currently a stub with fake questions) |
+ | `tests/test_api.py` | Part A | Automated tests for all routes |
++| `tests/test_database.py` | Part A | Tests for the database rules (foreign keys, cascade delete) |
++| `.env.example` | both | Example settings (copy to `.env`) |
++| `API_TESTS.md` | Part A | `curl` commands to try every route by hand |
+ 
+ ## API
+ 
+@@ -49,7 +52,28 @@ All errors have the same shape: `{ "error": "message" }`.
+ 
+ **GET `/api/quizzes/`**: list of saved quizzes in the same shape (`lastScore` = best score in percent, or `null`).
+ 
+-**DELETE `/api/quizzes/<id>/`**: deletes a quiz. Returns 204, or 404 if it does not exist.
++**GET `/api/quizzes/<id>/`**: one quiz in the same shape. 404 if it does not exist.
++
++**PATCH `/api/quizzes/<id>/`**: rename a quiz. Body `{ "title": "New title" }` (1 to 100 characters). Returns the updated quiz, 400 for a bad title, 404 if the quiz does not exist.
++
++**DELETE `/api/quizzes/<id>/`**: deletes a quiz and its results. Returns 204, or 404 if it does not exist.
++
++**GET `/api/quizzes/<id>/attempts/`**: all attempts of one quiz, newest first:
++```json
++[ { "score": 4, "total": 5, "percent": 80, "date": "2026-12-07" } ]
++```
++
++**POST `/api/quizzes/<id>/share/`**: makes a quiz public. Returns `{ "token": "...", "path": "/api/shared/<token>/" }`. Calling it again returns the same link.
++
++**DELETE `/api/quizzes/<id>/share/`**: makes the quiz private again (204).
++
++**GET `/api/shared/<token>/`**: the public quiz, no login needed. It does not include the owner's score or the token. 404 if the link is wrong or sharing was switched off.
++
++**GET `/api/stats`**: numbers for the dashboard:
++```json
++{ "totalQuizzes": 2, "attempts": 2, "completedQuizzes": 1, "averageScore": 60 }
++```
++`averageScore` is a percent, or `null` when there are no attempts.
+ 
+ The front end uses relative URLs (`/api/...`), so it must be served by this server. Start it with:
+ ```bash
+@@ -102,5 +126,9 @@ If the AI fails, raise `AIServiceError("short reason")`.
+ 
+ - `QUIZFORGE_DB`: path of the SQLite file (default `backend/quizforge.db`)
+ - `CORS_ORIGIN`: allowed front-end origin (default `*`, which allows everything)
++- `LOG_LEVEL`: DEBUG, INFO, WARNING or ERROR (default `INFO`). Bad requests are logged as warnings, server and AI errors as errors.
++- `FRONTEND_DIR`: folder of the front end, if this server should serve it too
++
++See `.env.example` for all settings.
+ 
+ Never commit the `.env` file with the AI API key. It is already in `.gitignore`.

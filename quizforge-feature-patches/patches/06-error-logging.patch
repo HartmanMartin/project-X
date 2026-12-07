@@ -1,0 +1,73 @@
+diff --git a/backend/app.py b/backend/app.py
+index 1510749..f6759b4 100644
+--- a/backend/app.py
++++ b/backend/app.py
+@@ -21,6 +21,7 @@ Run:  python app.py   (server starts on http://localhost:5000)
+ To serve the front end from the same server, set FRONTEND_DIR to its folder.
+ """
+ import inspect
++import logging
+ import os
+ from datetime import datetime
+ 
+@@ -54,6 +55,10 @@ def error(message, status):
+ 
+ 
+ def create_app():
++    logging.basicConfig(
++        level=os.environ.get("LOG_LEVEL", "INFO").upper(),
++        format="%(asctime)s %(levelname)s %(message)s",
++    )
+     app = Flask(__name__)
+     app.config["MAX_CONTENT_LENGTH"] = MAX_FILE_BYTES + 1024 * 1024  # room for form data
+     database.init_db()
+@@ -268,6 +273,9 @@ def create_app():
+     # ---------- Error handlers (always JSON, never an HTML error page) ----------
+     @app.errorhandler(ApiError)
+     def handle_api_error(exc):
++        # Server problems (5xx) are errors, wrong requests from the user (4xx) are warnings.
++        level = logging.ERROR if exc.status >= 500 else logging.WARNING
++        app.logger.log(level, "%s %s -> %s: %s", request.method, request.path, exc.status, exc.message)
+         return error(exc.message, exc.status)
+ 
+     @app.errorhandler(413)
+@@ -284,6 +292,7 @@ def create_app():
+ 
+     @app.errorhandler(500)
+     def server_error(_e):
++        app.logger.error("%s %s -> 500 internal server error", request.method, request.path)
+         return error("Internal server error.", 500)
+ 
+     return app
+diff --git a/backend/tests/test_api.py b/backend/tests/test_api.py
+index fe1ca31..9606492 100644
+--- a/backend/tests/test_api.py
++++ b/backend/tests/test_api.py
+@@ -349,3 +349,27 @@ def test_stats_with_data(client):
+     assert client.get("/api/stats").get_json() == {
+         "totalQuizzes": 2, "attempts": 2, "completedQuizzes": 1, "averageScore": 60,
+     }
++
++
++# ---------- logging ----------
++def test_bad_request_is_logged_as_warning(client, caplog):
++    with caplog.at_level("INFO"):
++        make_quiz(client, text="   ")
++    records = [r for r in caplog.records if "/api/generate" in r.getMessage()]
++    assert records and records[0].levelname == "WARNING"
++    assert "400" in records[0].getMessage()
++
++
++def test_ai_failure_is_logged_as_error(client, monkeypatch, caplog):
++    import app as app_module
++    from ai_service import AIServiceError
++
++    def boom(*_a, **_k):
++        raise AIServiceError("timeout")
++
++    monkeypatch.setattr(app_module, "generate_quiz", boom)
++    with caplog.at_level("INFO"):
++        make_quiz(client)
++    records = [r for r in caplog.records if "/api/generate" in r.getMessage()]
++    assert records and records[0].levelname == "ERROR"
++    assert "502" in records[0].getMessage()

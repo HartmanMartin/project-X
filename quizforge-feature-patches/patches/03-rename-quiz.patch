@@ -1,0 +1,102 @@
+diff --git a/backend/app.py b/backend/app.py
+index 5ceb8fa..a22a4d2 100644
+--- a/backend/app.py
++++ b/backend/app.py
+@@ -5,6 +5,7 @@ Routes used by the front end (project-X):
+                                   question_type, language -> the generated quiz
+   GET    /api/quizzes/            all saved quizzes (dashboard)
+   GET    /api/quizzes/<id>/       one quiz (used when starting a quiz)
++  PATCH  /api/quizzes/<id>/       rename a quiz {"title": "..."}
+   DELETE /api/quizzes/<id>/       delete a quiz
+ 
+ Simple JSON routes (kept from the first API contract, also covered by tests):
+@@ -29,6 +30,7 @@ from extract import ExtractionError, extract_text, is_allowed
+ 
+ MAX_FILE_BYTES = 10 * 1024 * 1024      # 10 MB upload limit
+ MAX_TEXT_CHARS = 200_000               # longest text we accept
++MAX_TITLE_CHARS = 100                  # longest quiz title
+ ALLOWED_QUESTION_COUNTS = (5, 10, 15, 20)
+ ALLOWED_DIFFICULTIES = ("easy", "medium", "hard")
+ ALLOWED_QUESTION_TYPES = ("mcq", "true_false", "mixed")
+@@ -61,7 +63,7 @@ def create_app():
+     def add_cors_headers(response):
+         response.headers["Access-Control-Allow-Origin"] = allowed_origin
+         response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
+-        response.headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS"
++        response.headers["Access-Control-Allow-Methods"] = "GET, POST, PATCH, DELETE, OPTIONS"
+         return response
+ 
+     # ---------- Shared helpers ----------
+@@ -162,6 +164,21 @@ def create_app():
+             raise ApiError("Quiz not found.", 404)
+         return jsonify(frontend_quiz(quiz))
+ 
++    @app.patch("/api/quizzes/<int:quiz_id>/")
++    def quizzes_rename(quiz_id):
++        body = request.get_json(silent=True)
++        if not isinstance(body, dict):
++            raise ApiError("Request body must be JSON.", 400)
++        title = body.get("title")
++        if not isinstance(title, str) or not title.strip():
++            raise ApiError("title must be a non-empty text.", 400)
++        title = title.strip()
++        if len(title) > MAX_TITLE_CHARS:
++            raise ApiError(f"title is too long (maximum {MAX_TITLE_CHARS} characters).", 400)
++        if not database.rename_quiz(quiz_id, title):
++            raise ApiError("Quiz not found.", 404)
++        return jsonify(frontend_quiz(database.get_quiz(quiz_id)))
++
+     @app.delete("/api/quizzes/<int:quiz_id>/")
+     def quizzes_delete(quiz_id):
+         if not database.delete_quiz(quiz_id):
+diff --git a/backend/database.py b/backend/database.py
+index d4808ed..8c48cd7 100644
+--- a/backend/database.py
++++ b/backend/database.py
+@@ -112,6 +112,13 @@ def list_quizzes():
+     ]
+ 
+ 
++def rename_quiz(quiz_id, title):
++    """Change the title of a quiz. Returns True if the quiz existed."""
++    with get_connection() as conn:
++        cur = conn.execute("UPDATE quizzes SET title = ? WHERE id = ?", (title, quiz_id))
++        return cur.rowcount > 0
++
++
+ def delete_quiz(quiz_id):
+     """Delete a quiz and its results. Returns True if the quiz existed."""
+     with get_connection() as conn:
+diff --git a/backend/tests/test_api.py b/backend/tests/test_api.py
+index 183fa99..c73fad6 100644
+--- a/backend/tests/test_api.py
++++ b/backend/tests/test_api.py
+@@ -283,3 +283,28 @@ def test_get_missing_quiz(client):
+     res = client.get("/api/quizzes/999/")
+     assert res.status_code == 404
+     assert res.get_json() == {"error": "Quiz not found."}
++
++
++# ---------- rename a quiz ----------
++def test_rename_quiz(client):
++    quiz_id = generate_from_file(client).get_json()["id"]
++    res = client.patch(f"/api/quizzes/{quiz_id}/", json={"title": "  Chapter 3 review  "})
++    assert res.status_code == 200
++    assert res.get_json()["title"] == "Chapter 3 review"
++    assert client.get("/api/quizzes/").get_json()[0]["title"] == "Chapter 3 review"
++
++
++def test_rename_quiz_bad_title(client):
++    quiz_id = generate_from_file(client).get_json()["id"]
++    for bad in ({"title": ""}, {"title": "   "}, {"title": 5}, {}, {"title": "x" * 101}):
++        assert client.patch(f"/api/quizzes/{quiz_id}/", json=bad).status_code == 400
++    assert client.patch(f"/api/quizzes/{quiz_id}/", data="nope", content_type="text/plain").status_code == 400
++
++
++def test_rename_missing_quiz(client):
++    assert client.patch("/api/quizzes/999/", json={"title": "x"}).status_code == 404
++
++
++def test_cors_allows_patch(client):
++    res = client.options("/api/quizzes/1/")
++    assert "PATCH" in res.headers["Access-Control-Allow-Methods"]

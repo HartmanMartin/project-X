@@ -1,0 +1,25 @@
+diff --git a/backend/.env.example b/backend/.env.example
+new file mode 100644
+index 0000000..e4b4847
+--- /dev/null
++++ b/backend/.env.example
+@@ -0,0 +1,19 @@
++# Example settings. Copy this file to .env and fill in your own values.
++# NEVER commit the real .env file (it is in .gitignore). This example has no real secrets.
++# The server reads these as environment variables. Load .env with your shell
++# (set -a; source .env; set +a) or with python-dotenv in ai_service.py.
++
++# Key for the AI service (used by Part B in ai_service.py)
++AI_API_KEY=your-key-here
++
++# Where the SQLite file is stored (default: backend/quizforge.db)
++QUIZFORGE_DB=quizforge.db
++
++# Which front-end address may call the API (default: * means everyone)
++CORS_ORIGIN=*
++
++# DEBUG, INFO, WARNING or ERROR
++LOG_LEVEL=INFO
++
++# Folder of the front end, if this server should serve it too
++FRONTEND_DIR=

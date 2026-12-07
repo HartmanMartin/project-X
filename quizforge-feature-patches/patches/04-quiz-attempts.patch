@@ -1,0 +1,86 @@
+diff --git a/backend/app.py b/backend/app.py
+index a22a4d2..eb5a6eb 100644
+--- a/backend/app.py
++++ b/backend/app.py
+@@ -5,6 +5,7 @@ Routes used by the front end (project-X):
+                                   question_type, language -> the generated quiz
+   GET    /api/quizzes/            all saved quizzes (dashboard)
+   GET    /api/quizzes/<id>/       one quiz (used when starting a quiz)
++  GET    /api/quizzes/<id>/attempts/  all attempts of one quiz, newest first
+   PATCH  /api/quizzes/<id>/       rename a quiz {"title": "..."}
+   DELETE /api/quizzes/<id>/       delete a quiz
+ 
+@@ -164,6 +165,12 @@ def create_app():
+             raise ApiError("Quiz not found.", 404)
+         return jsonify(frontend_quiz(quiz))
+ 
++    @app.get("/api/quizzes/<int:quiz_id>/attempts/")
++    def quizzes_attempts(quiz_id):
++        if database.get_quiz(quiz_id) is None:
++            raise ApiError("Quiz not found.", 404)
++        return jsonify(database.get_attempts(quiz_id))
++
+     @app.patch("/api/quizzes/<int:quiz_id>/")
+     def quizzes_rename(quiz_id):
+         body = request.get_json(silent=True)
+diff --git a/backend/database.py b/backend/database.py
+index 8c48cd7..a5fa867 100644
+--- a/backend/database.py
++++ b/backend/database.py
+@@ -137,6 +137,24 @@ def save_result(quiz_id, score, total):
+         return cur.lastrowid
+ 
+ 
++def get_attempts(quiz_id):
++    """Return every attempt of one quiz, newest first."""
++    with get_connection() as conn:
++        rows = conn.execute(
++            "SELECT score, total, created_at FROM results WHERE quiz_id = ? ORDER BY id DESC",
++            (quiz_id,),
++        ).fetchall()
++    return [
++        {
++            "score": row["score"],
++            "total": row["total"],
++            "percent": round(100 * row["score"] / row["total"]),
++            "date": row["created_at"][:10],
++        }
++        for row in rows
++    ]
++
++
+ def get_history():
+     """Return all results, newest first, in the format the front end expects."""
+     with get_connection() as conn:
+diff --git a/backend/tests/test_api.py b/backend/tests/test_api.py
+index c73fad6..27828be 100644
+--- a/backend/tests/test_api.py
++++ b/backend/tests/test_api.py
+@@ -308,3 +308,27 @@ def test_rename_missing_quiz(client):
+ def test_cors_allows_patch(client):
+     res = client.options("/api/quizzes/1/")
+     assert "PATCH" in res.headers["Access-Control-Allow-Methods"]
++
++
++# ---------- attempt history of one quiz ----------
++def test_attempts_newest_first(client):
++    quiz_id = generate_from_file(client).get_json()["id"]
++    assert client.get(f"/api/quizzes/{quiz_id}/attempts/").get_json() == []
++    client.post("/api/history", json={"quizId": quiz_id, "score": 2, "total": 5})
++    client.post("/api/history", json={"quizId": quiz_id, "score": 5, "total": 5})
++    attempts = client.get(f"/api/quizzes/{quiz_id}/attempts/").get_json()
++    assert [a["score"] for a in attempts] == [5, 2]
++    assert [a["percent"] for a in attempts] == [100, 40]
++    assert set(attempts[0]) == {"score", "total", "percent", "date"}
++
++
++def test_attempts_only_for_this_quiz(client):
++    first = generate_from_file(client).get_json()["id"]
++    second = generate_from_file(client).get_json()["id"]
++    client.post("/api/history", json={"quizId": first, "score": 1, "total": 5})
++    assert len(client.get(f"/api/quizzes/{first}/attempts/").get_json()) == 1
++    assert client.get(f"/api/quizzes/{second}/attempts/").get_json() == []
++
++
++def test_attempts_missing_quiz(client):
++    assert client.get("/api/quizzes/999/attempts/").status_code == 404

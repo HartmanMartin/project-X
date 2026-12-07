@@ -1,0 +1,74 @@
+diff --git a/backend/app.py b/backend/app.py
+index eb5a6eb..1510749 100644
+--- a/backend/app.py
++++ b/backend/app.py
+@@ -11,6 +11,7 @@ Routes used by the front end (project-X):
+ 
+ Simple JSON routes (kept from the first API contract, also covered by tests):
+   GET  /api/health
++  GET  /api/stats       dashboard numbers (quizzes, attempts, average score)
+   POST /api/upload      file -> {"text": "..."}
+   POST /api/generate    {"text", "numQuestions", "difficulty"} -> {"quizId", "questions"}
+   GET  /api/history     list of finished quizzes
+@@ -193,6 +194,10 @@ def create_app():
+         return "", 204
+ 
+     # ---------- Simple JSON routes ----------
++    @app.get("/api/stats")
++    def stats():
++        return jsonify(database.get_stats())
++
+     @app.get("/api/health")
+     def health():
+         return jsonify({"status": "ok"})
+diff --git a/backend/database.py b/backend/database.py
+index a5fa867..df1cbd4 100644
+--- a/backend/database.py
++++ b/backend/database.py
+@@ -155,6 +155,21 @@ def get_attempts(quiz_id):
+     ]
+ 
+ 
++def get_stats():
++    """Numbers for the dashboard: total quizzes, attempts, completed quizzes, average score."""
++    with get_connection() as conn:
++        total_quizzes = conn.execute("SELECT COUNT(*) FROM quizzes").fetchone()[0]
++        attempts = conn.execute("SELECT COUNT(*) FROM results").fetchone()[0]
++        completed = conn.execute("SELECT COUNT(DISTINCT quiz_id) FROM results").fetchone()[0]
++        average = conn.execute("SELECT AVG(100.0 * score / total) FROM results").fetchone()[0]
++    return {
++        "totalQuizzes": total_quizzes,
++        "attempts": attempts,
++        "completedQuizzes": completed,
++        "averageScore": None if average is None else round(average),
++    }
++
++
+ def get_history():
+     """Return all results, newest first, in the format the front end expects."""
+     with get_connection() as conn:
+diff --git a/backend/tests/test_api.py b/backend/tests/test_api.py
+index 27828be..fe1ca31 100644
+--- a/backend/tests/test_api.py
++++ b/backend/tests/test_api.py
+@@ -332,3 +332,20 @@ def test_attempts_only_for_this_quiz(client):
+ 
+ def test_attempts_missing_quiz(client):
+     assert client.get("/api/quizzes/999/attempts/").status_code == 404
++
++
++# ---------- dashboard statistics ----------
++def test_stats_empty(client):
++    assert client.get("/api/stats").get_json() == {
++        "totalQuizzes": 0, "attempts": 0, "completedQuizzes": 0, "averageScore": None,
++    }
++
++
++def test_stats_with_data(client):
++    first = generate_from_file(client).get_json()["id"]
++    generate_from_file(client)  # a second quiz that is never attempted
++    client.post("/api/history", json={"quizId": first, "score": 4, "total": 5})
++    client.post("/api/history", json={"quizId": first, "score": 2, "total": 5})
++    assert client.get("/api/stats").get_json() == {
++        "totalQuizzes": 2, "attempts": 2, "completedQuizzes": 1, "averageScore": 60,
++    }
