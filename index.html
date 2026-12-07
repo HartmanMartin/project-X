@@ -3,48 +3,68 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>QuizForge AI – Turn Documents into Quizzes in Seconds</title>
+  <title> QuizMaker – Turn Documents into Quizzes in Seconds</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/base.css" />
 </head>
 <body>
-  <!-- Navigation Bar -->
   <header class="navbar">
     <div class="container nav-content">
       <a href="index.html" class="brand">
-        <span class="brand-icon">⚡</span>
-        <span>QuizForge <span class="accent">AI</span></span>
+        <span class="brand-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg></span>
+        <span class="brand-text">QuizMaker <span class="accent">AI</span></span>
       </a>
       <nav class="nav-links">
-        <a href="index.html" class="active">New Quiz</a>
-        <a href="dashboard.html">My Quizzes</a>
+        <div class="nav-pill">
+          <a href="index.html" class="active">New Quiz</a>
+          <a href="dashboard.html">My Quizzes</a>
+        </div>
         <a href="login.html" class="btn btn-ghost btn-sm">Log In</a>
       </nav>
     </div>
   </header>
 
-  <!-- Main Content -->
-  <main class="container main-wrapper">
+  <main class="container main-wrapper home-grid">
     <section class="hero">
-      <span class="badge">AI-Powered Test Generator</span>
-      <h1>Turn any document into an <span class="gradient-text">interactive quiz</span></h1>
+      <h1>Turn any document into a practice quiz</h1>
       <p class="subtitle">
-        Upload your study notes, textbook chapters, or articles (PDF, DOCX, TXT), customize your settings, 
+        Upload your study notes, textbook chapters, or articles (PDF, DOCX, TXT), customize your settings,
         and let AI generate a practice test in seconds.
       </p>
+
+      <ol class="steps">
+        <li>
+          <strong>Upload a document</strong>
+          <span>PDF, DOCX or TXT, up to 25 MB.</span>
+        </li>
+        <li>
+          <strong>Choose how it's built</strong>
+          <span>Question count, difficulty, type and language.</span>
+        </li>
+        <li>
+          <strong>Take the quiz</strong>
+          <span>Every answer comes with an explanation.</span>
+        </li>
+      </ol>
     </section>
 
-    <!-- Upload & Configuration Card -->
     <section class="card generator-card">
+      <div class="card-head">
+        <h2>New quiz</h2>
+        <p>Add a file, then choose how the questions are written.</p>
+      </div>
+
       <form id="quizGeneratorForm" novalidate>
-        <!-- Drag & Drop Zone -->
+
         <div class="drop-zone" id="dropZone" tabindex="0" role="button" aria-label="Upload document">
           <input type="file" id="fileInput" accept=".pdf,.docx,.txt" hidden />
-          
+
           <div class="drop-zone-default" id="dropDefault">
-            <div class="upload-icon">📄</div>
+            <div class="upload-icon">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L8 8m4-4 4 4M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+            </div>
             <h3>Drag & drop your document here, or <span class="link-text">browse files</span></h3>
             <p class="hint">Supported formats: PDF, DOCX, TXT (max. 25 MB)</p>
           </div>
@@ -57,14 +77,14 @@
                 <p class="file-size" id="fileSize">1.4 MB</p>
               </div>
             </div>
-            <button type="button" class="btn-icon" id="removeFileBtn" title="Remove file">✕</button>
+            <button type="button" class="btn-icon" id="removeFileBtn" title="Remove file" aria-label="Remove file">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            </button>
           </div>
         </div>
 
-        <!-- Error Message Box -->
         <div class="alert alert-error hidden" id="errorBox"></div>
 
-        <!-- Quiz Parameters -->
         <div class="settings-grid">
           <div class="form-group">
             <label for="questionCount">Number of Questions</label>
@@ -103,25 +123,25 @@
           </div>
         </div>
 
-        <!-- Submit Button -->
         <button type="submit" class="btn btn-primary btn-block" id="generateBtn">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3zM19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7.7-2z"/></svg>
           <span class="btn-text">Generate Quiz with AI</span>
           <span class="spinner hidden" id="btnSpinner"></span>
         </button>
       </form>
 
-      <!-- Loading Overlay -->
       <div class="loading-overlay hidden" id="loadingState">
         <div class="pulse-ring"></div>
         <h3 id="loadingTitle">Processing document...</h3>
         <p id="loadingStep">Extracting and chunking text</p>
+        <div class="loading-bar"><span></span></div>
       </div>
     </section>
   </main>
 
   <footer class="footer">
     <div class="container">
-      <p>QuizForge AI • Team Project Frontend (HTML / CSS / JS)</p>
+      <p> EKCE QUIZMAKER AI </p>
     </div>
   </footer>
 
