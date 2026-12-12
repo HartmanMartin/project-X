@@ -335,3 +335,35 @@
     color: #000 !important;
   }
 }
+
+/* Theme compatibility: map the quiz/results additions to the main frontend palette. */
+:root {
+  --bg-card: var(--surface);
+  --bg-elevated: var(--raised);
+  --border: var(--line);
+  --text-primary: var(--text);
+  --text-secondary: var(--text-2);
+  --accent: var(--sage-deep);
+  --accent-cyan: var(--sage);
+  --danger: var(--rose);
+  --danger-bg: rgba(201, 143, 147, 0.12);
+  --radius: var(--r-md);
+}
+
+.quiz-player-wrapper .card,
+.results-wrapper .card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+}
+
+.diff-badge { text-transform: capitalize; }
+.diff-easy { color: var(--sage); }
+.diff-medium { color: var(--sand); }
+.diff-hard { color: var(--rose); }
+
+@media (max-width: 640px) {
+  .quiz-top-bar { flex-direction: column; }
+  .player-controls { flex-wrap: wrap; }
+  .player-controls .btn { flex: 1 1 auto; }
+}
