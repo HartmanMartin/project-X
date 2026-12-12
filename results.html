@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quiz Results – QuizMaker AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/base.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="container nav-content">
+      <a href="index.html" class="brand">
+        <span class="brand-icon">⚡</span>
+        <span>QuizMaker <span class="accent">AI</span></span>
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">New Quiz</a>
+        <a href="dashboard.html">My Quizzes</a>
+        <a href="login.html" class="btn btn-ghost btn-sm">Log In</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-wrapper">
+    <section class="results-wrapper">
+      <div class="card score-summary-card">
+        <span class="badge">Quiz Completed</span>
+        <h1 id="resultQuizTitle">Quiz Results</h1>
+        <p class="subtitle" id="resultSubtitle">Here is your performance breakdown and AI explanations.</p>
+
+        <div class="score-circle-row">
+          <div class="score-box">
+            <span class="score-percent" id="scorePercent">0%</span>
+            <span class="score-label" id="scoreFraction">0 / 0 Correct</span>
+          </div>
+          <div class="score-details">
+            <div class="detail-pill">⏱ Time Spent: <strong id="timeSpent">00:00</strong></div>
+            <div class="detail-pill">📊 Difficulty: <strong id="resultDifficulty">Medium</strong></div>
+          </div>
+        </div>
+
+        <div class="results-actions">
+          <button type="button" class="btn btn-primary" id="retakeBtn">↻ Retake Quiz</button>
+          <button type="button" class="btn btn-ghost" id="exportJsonBtn">⬇ Export JSON</button>
+          <button type="button" class="btn btn-ghost" id="printPdfBtn">🖨 Print / Save PDF</button>
+          <a href="dashboard.html" class="btn btn-ghost">Back to My Quizzes</a>
+        </div>
+      </div>
+
+      <h2 class="review-heading">Detailed Answer Review</h2>
+      <div class="review-list" id="reviewList"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>QuizMaker AI • Team Project Frontend (HTML / CSS / JS)</p>
+    </div>
+  </footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/results.js"></script>
+</body>
+</html>
