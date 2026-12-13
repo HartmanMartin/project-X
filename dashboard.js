@@ -13,6 +13,14 @@ const authNavBtn = document.getElementById("authNavBtn");
 let allQuizzes = [];
 
 
+const ICONS = {
+  list: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>',
+  calendar: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  play: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor;stroke-width:1"><path d="M8 5.5v13l11-6.5z"/></svg>',
+  trash: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>',
+};
+
+
 function initUserSession() {
   const rawUser = localStorage.getItem("currentUser");
   if (!rawUser) return;
@@ -122,31 +130,37 @@ function renderQuizzes(quizzes) {
 
   quizzes.forEach((quiz) => {
     const diff = (quiz.difficulty || "medium").toLowerCase();
-    const scoreText =
-      typeof quiz.lastScore === "number"
-        ? `Best score: ${quiz.lastScore}%`
-        : "Not attempted yet";
+    const hasScore = typeof quiz.lastScore === "number";
+    const scorePct = hasScore ? Math.max(0, Math.min(100, quiz.lastScore)) : 0;
+    const qCount = quiz.questionCount || quiz.questions?.length || 0;
 
     const card = document.createElement("article");
     card.className = "quiz-item";
+    card.dataset.diff = diff;
     card.innerHTML = `
       <div>
         <div class="quiz-item-top">
           <h3>${escapeHtml(quiz.title)}</h3>
           <span class="diff-badge diff-${diff}">${diff}</span>
         </div>
-        <div class="quiz-meta" style="margin-top: 0.7rem;">
-          <span>📝 ${quiz.questionCount || quiz.questions?.length || 0} questions</span>
-          <span>🏆 ${scoreText}</span>
-          <span>📅 ${quiz.createdAt || "Recent"}</span>
+        <div class="quiz-meta">
+          <span>${ICONS.list} ${qCount} questions</span>
+          <span>${ICONS.calendar} ${quiz.createdAt || "Recent"}</span>
         </div>
+      </div>
+      <div class="score ${hasScore ? "" : "score-empty"}">
+        <div class="score-row">
+          <span>${hasScore ? "Best score" : "Not attempted yet"}</span>
+          ${hasScore ? `<strong>${scorePct}%</strong>` : ""}
+        </div>
+        <div class="score-track"><span style="width: ${scorePct}%"></span></div>
       </div>
       <div class="quiz-actions">
         <button type="button" class="btn btn-primary btn-sm start-btn" data-id="${quiz.id}">
-          Start Quiz
+          ${ICONS.play} Start Quiz
         </button>
-        <button type="button" class="btn-danger-ghost delete-btn" data-id="${quiz.id}" title="Delete quiz">
-          🗑
+        <button type="button" class="btn-danger-ghost delete-btn" data-id="${quiz.id}" title="Delete quiz" aria-label="Delete quiz">
+          ${ICONS.trash}
         </button>
       </div>
     `;
@@ -213,6 +227,14 @@ async function loadQuizzes() {
   updateStats(allQuizzes);
   renderQuizzes(allQuizzes);
 }
+
+quizGrid.addEventListener("pointermove", (e) => {
+  const card = e.target.closest(".quiz-item");
+  if (!card) return;
+  const rect = card.getBoundingClientRect();
+  card.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+  card.style.setProperty("--my", `${e.clientY - rect.top}px`);
+});
 
 searchInput.addEventListener("input", applyFilters);
 difficultyFilter.addEventListener("change", applyFilters);
