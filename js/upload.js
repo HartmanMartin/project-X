@@ -1,5 +1,5 @@
 // Backend API endpoint (update this URL once the server endpoint is ready)
-const API_GENERATE_URL = "/api/quizzes/generate/";
+const API_GENERATE_URL = `${API_BASE_URL}/api/quizzes/generate/`;
 const MAX_FILE_SIZE_MB = 25;
 const ALLOWED_EXTENSIONS = ["pdf", "docx", "txt"];
 
@@ -137,13 +137,18 @@ form.addEventListener("submit", async (e) => {
   }, 1800);
 
   try {
+    const token = localStorage.getItem("authToken");
     const response = await fetch(API_GENERATE_URL, {
       method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
       body: formData,
     });
 
     if (!response.ok) {
-      throw new Error("Server error occurred while generating the quiz.");
+      const errorData = await response.json().catch(() => ({}));
+      const apiError = new Error(errorData.detail || "The server could not generate the quiz.");
+      apiError.isApiError = true;
+      throw apiError;
     }
 
     const data = await response.json();
@@ -151,7 +156,12 @@ form.addEventListener("submit", async (e) => {
     localStorage.setItem("activeQuiz", JSON.stringify(data));
     window.location.href = `quiz.html?id=${data.id || "latest"}`;
   } catch (err) {
-    // Fallback demo mode if the backend API is not connected yet
+    if (err.isApiError) {
+      showError(err.message);
+      loadingState.classList.add("hidden");
+      return;
+    }
+    // Fallback demo mode only when the backend cannot be reached.
     console.warn("Backend not reachable yet, loading demo quiz:", err.message);
     const demoQuiz = {
       id: "demo-1",
