@@ -73,7 +73,12 @@ def save_quiz(title, difficulty, questions):
 def get_quiz(quiz_id):
     """Return a quiz as a dict, or None if it does not exist."""
     with get_connection() as conn:
-        row = conn.execute("SELECT * FROM quizzes WHERE id = ?", (quiz_id,)).fetchone()
+        row = conn.execute(
+            "SELECT q.*, "
+            "(SELECT MAX(ROUND(100.0 * r.score / r.total)) FROM results r WHERE r.quiz_id = q.id) AS best "
+            "FROM quizzes q WHERE q.id = ?",
+            (quiz_id,),
+        ).fetchone()
     if row is None:
         return None
     return {
@@ -81,6 +86,7 @@ def get_quiz(quiz_id):
         "title": row["title"],
         "difficulty": row["difficulty"],
         "questions": json.loads(row["questions_json"]),
+        "lastScore": None if row["best"] is None else int(row["best"]),
         "createdAt": row["created_at"][:10],
     }
 

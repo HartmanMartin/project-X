@@ -4,6 +4,7 @@ Routes used by the front end (project-X):
   POST   /api/quizzes/generate/   multipart: document, question_count, difficulty,
                                   question_type, language -> the generated quiz
   GET    /api/quizzes/            all saved quizzes (dashboard)
+  GET    /api/quizzes/<id>/       one quiz (used when starting a quiz)
   DELETE /api/quizzes/<id>/       delete a quiz
 
 Simple JSON routes (kept from the first API contract, also covered by tests):
@@ -153,6 +154,13 @@ def create_app():
     @app.get("/api/quizzes/")
     def quizzes_list():
         return jsonify([frontend_quiz(q) for q in database.list_quizzes()])
+
+    @app.get("/api/quizzes/<int:quiz_id>/")
+    def quizzes_get(quiz_id):
+        quiz = database.get_quiz(quiz_id)
+        if quiz is None:
+            raise ApiError("Quiz not found.", 404)
+        return jsonify(frontend_quiz(quiz))
 
     @app.delete("/api/quizzes/<int:quiz_id>/")
     def quizzes_delete(quiz_id):

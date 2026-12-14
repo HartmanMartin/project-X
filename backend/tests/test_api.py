@@ -270,3 +270,28 @@ def test_serves_front_end_when_configured(tmp_path, monkeypatch):
     c = create_app().test_client()
     assert b"hello" in c.get("/").data
     assert c.get("/api/health").get_json() == {"status": "ok"}
+
+
+# ---------- read one quiz ----------
+def test_get_one_quiz(client):
+    quiz_id = generate_from_file(client).get_json()["id"]
+    res = client.get(f"/api/quizzes/{quiz_id}/")
+    assert res.status_code == 200
+    body = res.get_json()
+    assert body["id"] == quiz_id
+    assert body["title"] == "Biology notes"
+    assert body["lastScore"] is None
+    assert len(body["questions"]) == 5
+
+
+def test_get_one_quiz_shows_best_score(client):
+    quiz_id = generate_from_file(client).get_json()["id"]
+    client.post("/api/history", json={"quizId": quiz_id, "score": 3, "total": 5})
+    client.post("/api/history", json={"quizId": quiz_id, "score": 5, "total": 5})
+    assert client.get(f"/api/quizzes/{quiz_id}/").get_json()["lastScore"] == 100
+
+
+def test_get_missing_quiz(client):
+    res = client.get("/api/quizzes/999/")
+    assert res.status_code == 404
+    assert res.get_json() == {"error": "Quiz not found."}
