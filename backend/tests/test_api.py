@@ -447,3 +447,12 @@ def test_old_database_without_share_column_is_upgraded(tmp_path, monkeypatch):
     quiz_id = database.save_quiz("t", "easy", [{"question": "q", "options": ["a", "b"], "answer": 0}])
     assert database.set_share_token(quiz_id, "abc") is True
     assert database.get_quiz_by_token("abc")["quizId"] == quiz_id
+
+
+# ---------- security headers (BUG-013) ----------
+def test_security_headers_present(client):
+    res = client.get("/api/health")
+    assert res.headers.get("X-Content-Type-Options") == "nosniff"
+    assert res.headers.get("X-Frame-Options") == "DENY"
+    assert "Content-Security-Policy" in res.headers
+    assert res.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
