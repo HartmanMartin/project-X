@@ -99,14 +99,19 @@ def get_quiz(quiz_id):
     }
 
 
-def list_quizzes():
-    """Return every quiz (newest first) with its best score in percent, or None."""
+def list_quizzes(limit=None, offset=0):
+    """Return saved quizzes (newest first) with best score in percent, or None."""
+    query = (
+        "SELECT q.*, "
+        "(SELECT MAX(ROUND(100.0 * r.score / r.total)) FROM results r WHERE r.quiz_id = q.id) AS best "
+        "FROM quizzes q ORDER BY q.id DESC"
+    )
+    params = ()
+    if limit is not None:
+        query += " LIMIT ? OFFSET ?"
+        params = (limit, offset)
     with get_connection() as conn:
-        rows = conn.execute(
-            "SELECT q.*, "
-            "(SELECT MAX(ROUND(100.0 * r.score / r.total)) FROM results r WHERE r.quiz_id = q.id) AS best "
-            "FROM quizzes q ORDER BY q.id DESC"
-        ).fetchall()
+        rows = conn.execute(query, params).fetchall()
     return [
         {
             "quizId": row["id"],
@@ -200,14 +205,19 @@ def get_stats():
     }
 
 
-def get_history():
-    """Return all results, newest first, in the format the front end expects."""
+def get_history(limit=None, offset=0):
+    """Return quiz results, newest first, in the format the front end expects."""
+    query = (
+        "SELECT r.quiz_id, q.title, r.score, r.total, r.created_at "
+        "FROM results r JOIN quizzes q ON q.id = r.quiz_id "
+        "ORDER BY r.id DESC"
+    )
+    params = ()
+    if limit is not None:
+        query += " LIMIT ? OFFSET ?"
+        params = (limit, offset)
     with get_connection() as conn:
-        rows = conn.execute(
-            "SELECT r.quiz_id, q.title, r.score, r.total, r.created_at "
-            "FROM results r JOIN quizzes q ON q.id = r.quiz_id "
-            "ORDER BY r.id DESC"
-        ).fetchall()
+        rows = conn.execute(query, params).fetchall()
     return [
         {
             "quizId": row["quiz_id"],

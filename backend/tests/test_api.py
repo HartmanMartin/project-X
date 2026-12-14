@@ -474,3 +474,30 @@ def test_missing_static_page_returns_html_404(tmp_path, monkeypatch):
     api_res = c.get("/api/nothing")
     assert api_res.status_code == 404
     assert api_res.get_json() == {"error": "Not found."}
+
+
+# ---------- pagination (BUG-010) ----------
+def test_quizzes_pagination(client):
+    first = generate_from_file(client, filename="first.txt").get_json()["id"]
+    second = generate_from_file(client, filename="second.txt").get_json()["id"]
+    third = generate_from_file(client, filename="third.txt").get_json()["id"]
+
+    page = client.get("/api/quizzes/?limit=1&offset=1").get_json()
+    assert [q["id"] for q in page] == [second]
+    assert [q["id"] for q in client.get("/api/quizzes/?limit=2").get_json()] == [third, second]
+    assert [q["id"] for q in client.get("/api/quizzes/?offset=2").get_json()] == [first]
+
+    for bad in ("limit=0", "limit=101", "limit=abc", "offset=-1", "offset=xyz"):
+        assert client.get(f"/api/quizzes/?{bad}").status_code == 400
+
+
+def test_history_pagination(client):
+    quiz_id = generate_from_file(client).get_json()["id"]
+    client.post("/api/history", json={"quizId": quiz_id, "score": 1, "total": 5})
+    client.post("/api/history", json={"quizId": quiz_id, "score": 3, "total": 5})
+    client.post("/api/history", json={"quizId": quiz_id, "score": 5, "total": 5})
+
+    page = client.get("/api/history?limit=1&offset=1").get_json()
+    assert len(page) == 1
+    assert page[0]["score"] == 3
+    assert client.get("/api/history?limit=bad").status_code == 400

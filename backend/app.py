@@ -177,9 +177,37 @@ def create_app():
         quiz = database.get_quiz(quiz_id)
         return jsonify(frontend_quiz(quiz)), 201
 
+    def _parse_pagination():
+        """Parse optional limit (1..100) and offset (>= 0) query parameters."""
+        raw_limit = request.args.get("limit")
+        raw_offset = request.args.get("offset")
+        if raw_limit is None and raw_offset is None:
+            return None, 0
+
+        limit = 50
+        if raw_limit is not None:
+            try:
+                limit = int(raw_limit)
+            except ValueError:
+                raise ApiError("limit must be an integer between 1 and 100.", 400)
+            if not 1 <= limit <= 100:
+                raise ApiError("limit must be an integer between 1 and 100.", 400)
+
+        offset = 0
+        if raw_offset is not None:
+            try:
+                offset = int(raw_offset)
+            except ValueError:
+                raise ApiError("offset must be a non-negative integer.", 400)
+            if offset < 0:
+                raise ApiError("offset must be a non-negative integer.", 400)
+
+        return limit, offset
+
     @app.get("/api/quizzes/")
     def quizzes_list():
-        return jsonify([frontend_quiz(q) for q in database.list_quizzes()])
+        limit, offset = _parse_pagination()
+        return jsonify([frontend_quiz(q) for q in database.list_quizzes(limit=limit, offset=offset)])
 
     @app.get("/api/quizzes/<int:quiz_id>/")
     def quizzes_get(quiz_id):
@@ -280,7 +308,8 @@ def create_app():
 
     @app.get("/api/history")
     def history_list():
-        return jsonify(database.get_history())
+        limit, offset = _parse_pagination()
+        return jsonify(database.get_history(limit=limit, offset=offset))
 
     @app.post("/api/history")
     def history_save():
