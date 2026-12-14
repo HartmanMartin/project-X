@@ -22,6 +22,8 @@ def get_db_path():
 def get_connection():
     conn = sqlite3.connect(get_db_path())
     conn.row_factory = sqlite3.Row
+    # SQLite ignores FOREIGN KEY rules unless this is switched on for every connection.
+    conn.execute("PRAGMA foreign_keys = ON")
     try:
         yield conn
         conn.commit()
@@ -51,7 +53,7 @@ def init_db():
                 score INTEGER NOT NULL,
                 total INTEGER NOT NULL,
                 created_at TEXT NOT NULL,
-                FOREIGN KEY (quiz_id) REFERENCES quizzes (id)
+                FOREIGN KEY (quiz_id) REFERENCES quizzes (id) ON DELETE CASCADE
             );
             """
         )
