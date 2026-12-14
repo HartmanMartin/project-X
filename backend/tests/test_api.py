@@ -320,3 +320,27 @@ def test_rename_missing_quiz(client):
 def test_cors_allows_patch(client):
     res = client.options("/api/quizzes/1/")
     assert "PATCH" in res.headers["Access-Control-Allow-Methods"]
+
+
+# ---------- attempt history of one quiz ----------
+def test_attempts_newest_first(client):
+    quiz_id = generate_from_file(client).get_json()["id"]
+    assert client.get(f"/api/quizzes/{quiz_id}/attempts/").get_json() == []
+    client.post("/api/history", json={"quizId": quiz_id, "score": 2, "total": 5})
+    client.post("/api/history", json={"quizId": quiz_id, "score": 5, "total": 5})
+    attempts = client.get(f"/api/quizzes/{quiz_id}/attempts/").get_json()
+    assert [a["score"] for a in attempts] == [5, 2]
+    assert [a["percent"] for a in attempts] == [100, 40]
+    assert set(attempts[0]) == {"score", "total", "percent", "date"}
+
+
+def test_attempts_only_for_this_quiz(client):
+    first = generate_from_file(client).get_json()["id"]
+    second = generate_from_file(client).get_json()["id"]
+    client.post("/api/history", json={"quizId": first, "score": 1, "total": 5})
+    assert len(client.get(f"/api/quizzes/{first}/attempts/").get_json()) == 1
+    assert client.get(f"/api/quizzes/{second}/attempts/").get_json() == []
+
+
+def test_attempts_missing_quiz(client):
+    assert client.get("/api/quizzes/999/attempts/").status_code == 404

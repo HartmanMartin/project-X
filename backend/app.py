@@ -5,6 +5,7 @@ Routes used by the front end (project-X):
                                   question_type, language -> the generated quiz
   GET    /api/quizzes/            all saved quizzes (dashboard)
   GET    /api/quizzes/<id>/       one quiz (used when starting a quiz)
+  GET    /api/quizzes/<id>/attempts/  all attempts of one quiz, newest first
   PATCH  /api/quizzes/<id>/       rename a quiz {"title": "..."}
   DELETE /api/quizzes/<id>/       delete a quiz
 
@@ -163,6 +164,12 @@ def create_app():
         if quiz is None:
             raise ApiError("Quiz not found.", 404)
         return jsonify(frontend_quiz(quiz))
+
+    @app.get("/api/quizzes/<int:quiz_id>/attempts/")
+    def quizzes_attempts(quiz_id):
+        if database.get_quiz(quiz_id) is None:
+            raise ApiError("Quiz not found.", 404)
+        return jsonify(database.get_attempts(quiz_id))
 
     @app.patch("/api/quizzes/<int:quiz_id>/")
     def quizzes_rename(quiz_id):

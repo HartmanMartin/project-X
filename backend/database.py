@@ -137,6 +137,24 @@ def save_result(quiz_id, score, total):
         return cur.lastrowid
 
 
+def get_attempts(quiz_id):
+    """Return every attempt of one quiz, newest first."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT score, total, created_at FROM results WHERE quiz_id = ? ORDER BY id DESC",
+            (quiz_id,),
+        ).fetchall()
+    return [
+        {
+            "score": row["score"],
+            "total": row["total"],
+            "percent": round(100 * row["score"] / row["total"]),
+            "date": row["created_at"][:10],
+        }
+        for row in rows
+    ]
+
+
 def get_history():
     """Return all results, newest first, in the format the front end expects."""
     with get_connection() as conn:
