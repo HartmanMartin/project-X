@@ -327,6 +327,8 @@ def create_app():
 
     @app.errorhandler(404)
     def not_found(_e):
+        if frontend_dir and not request.path.startswith("/api/"):
+            return "<h1>404 Not Found</h1>", 404, {"Content-Type": "text/html; charset=utf-8"}
         return error("Not found.", 404)
 
     @app.errorhandler(405)

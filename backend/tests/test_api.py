@@ -456,3 +456,21 @@ def test_security_headers_present(client):
     assert res.headers.get("X-Frame-Options") == "DENY"
     assert "Content-Security-Policy" in res.headers
     assert res.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
+
+
+# ---------- static 404 handling (BUG-006) ----------
+def test_missing_static_page_returns_html_404(tmp_path, monkeypatch):
+    (tmp_path / "index.html").write_text("<h1>hello</h1>")
+    monkeypatch.setenv("QUIZFORGE_DB", str(tmp_path / "t.db"))
+    monkeypatch.setenv("FRONTEND_DIR", str(tmp_path))
+    from app import create_app
+
+    c = create_app().test_client()
+    static_res = c.get("/not-a-page.html")
+    assert static_res.status_code == 404
+    assert "text/html" in static_res.content_type
+    assert b"404 Not Found" in static_res.data
+
+    api_res = c.get("/api/nothing")
+    assert api_res.status_code == 404
+    assert api_res.get_json() == {"error": "Not found."}
