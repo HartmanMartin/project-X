@@ -385,3 +385,65 @@ def test_ai_failure_is_logged_as_error(client, monkeypatch, caplog):
     records = [r for r in caplog.records if "/api/generate" in r.getMessage()]
     assert records and records[0].levelname == "ERROR"
     assert "502" in records[0].getMessage()
+
+
+# ---------- shareable public quiz ----------
+def test_share_and_open_public_quiz(client):
+    quiz_id = generate_from_file(client).get_json()["id"]
+    assert client.get(f"/api/quizzes/{quiz_id}/").get_json()["isPublic"] is False
+
+    res = client.post(f"/api/quizzes/{quiz_id}/share/")
+    assert res.status_code == 200
+    token = res.get_json()["token"]
+    assert res.get_json()["path"] == f"/api/shared/{token}/"
+
+    public = client.get(res.get_json()["path"])
+    assert public.status_code == 200
+    body = public.get_json()
+    assert body["title"] == "Biology notes"
+    assert len(body["questions"]) == 5
+    assert body["isPublic"] is True
+    assert "shareToken" not in body and "lastScore" not in body
+
+    assert client.get(f"/api/quizzes/{quiz_id}/").get_json()["isPublic"] is True
+
+
+def test_sharing_twice_keeps_the_same_link(client):
+    quiz_id = generate_from_file(client).get_json()["id"]
+    first = client.post(f"/api/quizzes/{quiz_id}/share/").get_json()["token"]
+    second = client.post(f"/api/quizzes/{quiz_id}/share/").get_json()["token"]
+    assert first == second
+
+
+def test_unshare_closes_the_link(client):
+    quiz_id = generate_from_file(client).get_json()["id"]
+    token = client.post(f"/api/quizzes/{quiz_id}/share/").get_json()["token"]
+    assert client.delete(f"/api/quizzes/{quiz_id}/share/").status_code == 204
+    assert client.get(f"/api/shared/{token}/").status_code == 404
+    assert client.get(f"/api/quizzes/{quiz_id}/").get_json()["isPublic"] is False
+
+
+def test_unknown_token_and_missing_quiz(client):
+    assert client.get("/api/shared/nothing/").status_code == 404
+    assert client.post("/api/quizzes/999/share/").status_code == 404
+    assert client.delete("/api/quizzes/999/share/").status_code == 404
+
+
+def test_old_database_without_share_column_is_upgraded(tmp_path, monkeypatch):
+    import sqlite3
+
+    path = tmp_path / "old.db"
+    conn = sqlite3.connect(path)
+    conn.executescript(
+        "CREATE TABLE quizzes (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, "
+        "difficulty TEXT NOT NULL, num_questions INTEGER NOT NULL, questions_json TEXT NOT NULL, "
+        "created_at TEXT NOT NULL);"
+    )
+    conn.close()
+    monkeypatch.setenv("QUIZFORGE_DB", str(path))
+    import database
+
+    database.init_db()
+    quiz_id = database.save_quiz("t", "easy", [{"question": "q", "options": ["a", "b"], "answer": 0}])
+    assert database.set_share_token(quiz_id, "abc") is True
+    assert database.get_quiz_by_token("abc")["quizId"] == quiz_id

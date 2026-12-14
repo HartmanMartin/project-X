@@ -57,6 +57,13 @@ def init_db():
             );
             """
         )
+        # Older databases do not have the share_token column yet, so add it when missing.
+        columns = [row["name"] for row in conn.execute("PRAGMA table_info(quizzes)")]
+        if "share_token" not in columns:
+            conn.execute("ALTER TABLE quizzes ADD COLUMN share_token TEXT")
+        conn.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_quizzes_share_token ON quizzes (share_token)"
+        )
 
 
 def save_quiz(title, difficulty, questions):
@@ -88,6 +95,7 @@ def get_quiz(quiz_id):
         "questions": json.loads(row["questions_json"]),
         "lastScore": None if row["best"] is None else int(row["best"]),
         "createdAt": row["created_at"][:10],
+        "shareToken": row["share_token"],
     }
 
 
@@ -107,9 +115,31 @@ def list_quizzes():
             "questions": json.loads(row["questions_json"]),
             "lastScore": None if row["best"] is None else int(row["best"]),
             "createdAt": row["created_at"][:10],
+        "shareToken": row["share_token"],
         }
         for row in rows
     ]
+
+
+def set_share_token(quiz_id, token):
+    """Make a quiz public under this token. Returns True if the quiz existed."""
+    with get_connection() as conn:
+        cur = conn.execute("UPDATE quizzes SET share_token = ? WHERE id = ?", (token, quiz_id))
+        return cur.rowcount > 0
+
+
+def clear_share_token(quiz_id):
+    """Make a quiz private again. Returns True if the quiz existed."""
+    with get_connection() as conn:
+        cur = conn.execute("UPDATE quizzes SET share_token = NULL WHERE id = ?", (quiz_id,))
+        return cur.rowcount > 0
+
+
+def get_quiz_by_token(token):
+    """Return the public quiz with this share token, or None."""
+    with get_connection() as conn:
+        row = conn.execute("SELECT id FROM quizzes WHERE share_token = ?", (token,)).fetchone()
+    return None if row is None else get_quiz(row["id"])
 
 
 def rename_quiz(quiz_id, title):

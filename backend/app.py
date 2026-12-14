@@ -6,6 +6,9 @@ Routes used by the front end (project-X):
   GET    /api/quizzes/            all saved quizzes (dashboard)
   GET    /api/quizzes/<id>/       one quiz (used when starting a quiz)
   GET    /api/quizzes/<id>/attempts/  all attempts of one quiz, newest first
+  POST   /api/quizzes/<id>/share/     make a quiz public, returns {"token", "path"}
+  DELETE /api/quizzes/<id>/share/     make it private again
+  GET    /api/shared/<token>/         the public quiz (no login needed)
   PATCH  /api/quizzes/<id>/       rename a quiz {"title": "..."}
   DELETE /api/quizzes/<id>/       delete a quiz
 
@@ -23,6 +26,7 @@ To serve the front end from the same server, set FRONTEND_DIR to its folder.
 import inspect
 import logging
 import os
+import secrets
 from datetime import datetime
 
 from flask import Flask, jsonify, request, send_from_directory
@@ -121,6 +125,8 @@ def create_app():
             "questionCount": len(quiz["questions"]),
             "lastScore": quiz.get("lastScore"),
             "createdAt": quiz.get("createdAt", ""),
+            "isPublic": bool(quiz.get("shareToken")),
+            "shareToken": quiz.get("shareToken"),
             "questions": [
                 {
                     "id": i + 1,
@@ -170,6 +176,32 @@ def create_app():
         if quiz is None:
             raise ApiError("Quiz not found.", 404)
         return jsonify(frontend_quiz(quiz))
+
+    @app.post("/api/quizzes/<int:quiz_id>/share/")
+    def quizzes_share(quiz_id):
+        quiz = database.get_quiz(quiz_id)
+        if quiz is None:
+            raise ApiError("Quiz not found.", 404)
+        token = quiz["shareToken"] or secrets.token_urlsafe(8)
+        database.set_share_token(quiz_id, token)
+        return jsonify({"token": token, "path": f"/api/shared/{token}/"})
+
+    @app.delete("/api/quizzes/<int:quiz_id>/share/")
+    def quizzes_unshare(quiz_id):
+        if not database.clear_share_token(quiz_id):
+            raise ApiError("Quiz not found.", 404)
+        return "", 204
+
+    @app.get("/api/shared/<token>/")
+    def shared_quiz(token):
+        quiz = database.get_quiz_by_token(token)
+        if quiz is None:
+            raise ApiError("This quiz is not shared or the link is wrong.", 404)
+        public = frontend_quiz(quiz)
+        # A stranger must not see the owner's score or the secret token.
+        public.pop("lastScore")
+        public.pop("shareToken")
+        return jsonify(public)
 
     @app.get("/api/quizzes/<int:quiz_id>/attempts/")
     def quizzes_attempts(quiz_id):
