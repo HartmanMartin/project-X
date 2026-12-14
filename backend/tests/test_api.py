@@ -295,3 +295,28 @@ def test_get_missing_quiz(client):
     res = client.get("/api/quizzes/999/")
     assert res.status_code == 404
     assert res.get_json() == {"error": "Quiz not found."}
+
+
+# ---------- rename a quiz ----------
+def test_rename_quiz(client):
+    quiz_id = generate_from_file(client).get_json()["id"]
+    res = client.patch(f"/api/quizzes/{quiz_id}/", json={"title": "  Chapter 3 review  "})
+    assert res.status_code == 200
+    assert res.get_json()["title"] == "Chapter 3 review"
+    assert client.get("/api/quizzes/").get_json()[0]["title"] == "Chapter 3 review"
+
+
+def test_rename_quiz_bad_title(client):
+    quiz_id = generate_from_file(client).get_json()["id"]
+    for bad in ({"title": ""}, {"title": "   "}, {"title": 5}, {}, {"title": "x" * 101}):
+        assert client.patch(f"/api/quizzes/{quiz_id}/", json=bad).status_code == 400
+    assert client.patch(f"/api/quizzes/{quiz_id}/", data="nope", content_type="text/plain").status_code == 400
+
+
+def test_rename_missing_quiz(client):
+    assert client.patch("/api/quizzes/999/", json={"title": "x"}).status_code == 404
+
+
+def test_cors_allows_patch(client):
+    res = client.options("/api/quizzes/1/")
+    assert "PATCH" in res.headers["Access-Control-Allow-Methods"]

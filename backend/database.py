@@ -112,6 +112,13 @@ def list_quizzes():
     ]
 
 
+def rename_quiz(quiz_id, title):
+    """Change the title of a quiz. Returns True if the quiz existed."""
+    with get_connection() as conn:
+        cur = conn.execute("UPDATE quizzes SET title = ? WHERE id = ?", (title, quiz_id))
+        return cur.rowcount > 0
+
+
 def delete_quiz(quiz_id):
     """Delete a quiz and its results. Returns True if the quiz existed."""
     with get_connection() as conn:

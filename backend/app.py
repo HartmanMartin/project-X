@@ -5,6 +5,7 @@ Routes used by the front end (project-X):
                                   question_type, language -> the generated quiz
   GET    /api/quizzes/            all saved quizzes (dashboard)
   GET    /api/quizzes/<id>/       one quiz (used when starting a quiz)
+  PATCH  /api/quizzes/<id>/       rename a quiz {"title": "..."}
   DELETE /api/quizzes/<id>/       delete a quiz
 
 Simple JSON routes (kept from the first API contract, also covered by tests):
@@ -29,6 +30,7 @@ from extract import ExtractionError, extract_text, is_allowed
 
 MAX_FILE_BYTES = 10 * 1024 * 1024      # 10 MB upload limit
 MAX_TEXT_CHARS = 200_000               # longest text we accept
+MAX_TITLE_CHARS = 100                  # longest quiz title
 ALLOWED_QUESTION_COUNTS = (5, 10, 15, 20)
 ALLOWED_DIFFICULTIES = ("easy", "medium", "hard")
 ALLOWED_QUESTION_TYPES = ("mcq", "true_false", "mixed")
@@ -61,7 +63,7 @@ def create_app():
     def add_cors_headers(response):
         response.headers["Access-Control-Allow-Origin"] = allowed_origin
         response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
-        response.headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS"
+        response.headers["Access-Control-Allow-Methods"] = "GET, POST, PATCH, DELETE, OPTIONS"
         return response
 
     # ---------- Shared helpers ----------
@@ -161,6 +163,21 @@ def create_app():
         if quiz is None:
             raise ApiError("Quiz not found.", 404)
         return jsonify(frontend_quiz(quiz))
+
+    @app.patch("/api/quizzes/<int:quiz_id>/")
+    def quizzes_rename(quiz_id):
+        body = request.get_json(silent=True)
+        if not isinstance(body, dict):
+            raise ApiError("Request body must be JSON.", 400)
+        title = body.get("title")
+        if not isinstance(title, str) or not title.strip():
+            raise ApiError("title must be a non-empty text.", 400)
+        title = title.strip()
+        if len(title) > MAX_TITLE_CHARS:
+            raise ApiError(f"title is too long (maximum {MAX_TITLE_CHARS} characters).", 400)
+        if not database.rename_quiz(quiz_id, title):
+            raise ApiError("Quiz not found.", 404)
+        return jsonify(frontend_quiz(database.get_quiz(quiz_id)))
 
     @app.delete("/api/quizzes/<int:quiz_id>/")
     def quizzes_delete(quiz_id):
