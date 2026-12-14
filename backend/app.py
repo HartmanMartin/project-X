@@ -11,6 +11,7 @@ Routes used by the front end (project-X):
 
 Simple JSON routes (kept from the first API contract, also covered by tests):
   GET  /api/health
+  GET  /api/stats       dashboard numbers (quizzes, attempts, average score)
   POST /api/upload      file -> {"text": "..."}
   POST /api/generate    {"text", "numQuestions", "difficulty"} -> {"quizId", "questions"}
   GET  /api/history     list of finished quizzes
@@ -193,6 +194,10 @@ def create_app():
         return "", 204
 
     # ---------- Simple JSON routes ----------
+    @app.get("/api/stats")
+    def stats():
+        return jsonify(database.get_stats())
+
     @app.get("/api/health")
     def health():
         return jsonify({"status": "ok"})

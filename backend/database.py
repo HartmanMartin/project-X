@@ -155,6 +155,21 @@ def get_attempts(quiz_id):
     ]
 
 
+def get_stats():
+    """Numbers for the dashboard: total quizzes, attempts, completed quizzes, average score."""
+    with get_connection() as conn:
+        total_quizzes = conn.execute("SELECT COUNT(*) FROM quizzes").fetchone()[0]
+        attempts = conn.execute("SELECT COUNT(*) FROM results").fetchone()[0]
+        completed = conn.execute("SELECT COUNT(DISTINCT quiz_id) FROM results").fetchone()[0]
+        average = conn.execute("SELECT AVG(100.0 * score / total) FROM results").fetchone()[0]
+    return {
+        "totalQuizzes": total_quizzes,
+        "attempts": attempts,
+        "completedQuizzes": completed,
+        "averageScore": None if average is None else round(average),
+    }
+
+
 def get_history():
     """Return all results, newest first, in the format the front end expects."""
     with get_connection() as conn:

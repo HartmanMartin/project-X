@@ -344,3 +344,20 @@ def test_attempts_only_for_this_quiz(client):
 
 def test_attempts_missing_quiz(client):
     assert client.get("/api/quizzes/999/attempts/").status_code == 404
+
+
+# ---------- dashboard statistics ----------
+def test_stats_empty(client):
+    assert client.get("/api/stats").get_json() == {
+        "totalQuizzes": 0, "attempts": 0, "completedQuizzes": 0, "averageScore": None,
+    }
+
+
+def test_stats_with_data(client):
+    first = generate_from_file(client).get_json()["id"]
+    generate_from_file(client)  # a second quiz that is never attempted
+    client.post("/api/history", json={"quizId": first, "score": 4, "total": 5})
+    client.post("/api/history", json={"quizId": first, "score": 2, "total": 5})
+    assert client.get("/api/stats").get_json() == {
+        "totalQuizzes": 2, "attempts": 2, "completedQuizzes": 1, "averageScore": 60,
+    }
