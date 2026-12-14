@@ -21,6 +21,7 @@ Run:  python app.py   (server starts on http://localhost:5000)
 To serve the front end from the same server, set FRONTEND_DIR to its folder.
 """
 import inspect
+import logging
 import os
 from datetime import datetime
 
@@ -54,6 +55,10 @@ def error(message, status):
 
 
 def create_app():
+    logging.basicConfig(
+        level=os.environ.get("LOG_LEVEL", "INFO").upper(),
+        format="%(asctime)s %(levelname)s %(message)s",
+    )
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = MAX_FILE_BYTES + 1024 * 1024  # room for form data
     database.init_db()
@@ -268,6 +273,9 @@ def create_app():
     # ---------- Error handlers (always JSON, never an HTML error page) ----------
     @app.errorhandler(ApiError)
     def handle_api_error(exc):
+        # Server problems (5xx) are errors, wrong requests from the user (4xx) are warnings.
+        level = logging.ERROR if exc.status >= 500 else logging.WARNING
+        app.logger.log(level, "%s %s -> %s: %s", request.method, request.path, exc.status, exc.message)
         return error(exc.message, exc.status)
 
     @app.errorhandler(413)
@@ -284,6 +292,7 @@ def create_app():
 
     @app.errorhandler(500)
     def server_error(_e):
+        app.logger.error("%s %s -> 500 internal server error", request.method, request.path)
         return error("Internal server error.", 500)
 
     return app

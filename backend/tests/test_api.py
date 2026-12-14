@@ -361,3 +361,27 @@ def test_stats_with_data(client):
     assert client.get("/api/stats").get_json() == {
         "totalQuizzes": 2, "attempts": 2, "completedQuizzes": 1, "averageScore": 60,
     }
+
+
+# ---------- logging ----------
+def test_bad_request_is_logged_as_warning(client, caplog):
+    with caplog.at_level("INFO"):
+        make_quiz(client, text="   ")
+    records = [r for r in caplog.records if "/api/generate" in r.getMessage()]
+    assert records and records[0].levelname == "WARNING"
+    assert "400" in records[0].getMessage()
+
+
+def test_ai_failure_is_logged_as_error(client, monkeypatch, caplog):
+    import app as app_module
+    from ai_service import AIServiceError
+
+    def boom(*_a, **_k):
+        raise AIServiceError("timeout")
+
+    monkeypatch.setattr(app_module, "generate_quiz", boom)
+    with caplog.at_level("INFO"):
+        make_quiz(client)
+    records = [r for r in caplog.records if "/api/generate" in r.getMessage()]
+    assert records and records[0].levelname == "ERROR"
+    assert "502" in records[0].getMessage()
